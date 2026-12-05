@@ -1,0 +1,63 @@
+{
+  "id": "discord-requests",
+  "name": "Discord Requests",
+  "version": "1.0.0",
+  "author": "sysdumped",
+  "description": "A Discord bot for HolyArrs: search movies, shows and music, request them, and get told when they are available.",
+  "long_description": "A bot for your Discord server. People search HolyArrs with /movie, /show and /music, pick a result and request it; for an artist they can ask for everything or one album. /requests shows where their requests stand, and the bot posts in Discord when a request is available. Requests are made for the one HolyArrs account that links the plugin, so that account's request limits and auto-approve apply. Approving and turning down stay in HolyArrs. The plugin talks only to Discord and to HolyArrs.",
+  "how_it_works": [
+    "Create an application in the Discord Developer Portal, add a bot and copy its token.",
+    "Invite the bot to your server with the bot and applications.commands scopes.",
+    "Install the plugin and paste the token in its settings.",
+    "In Discord, a server manager runs /link and gets a code.",
+    "In HolyArrs, as the account requests are made for, enter the code under My account, Linked plugins.",
+    "People use /movie, /show, /music and /requests; the bot posts when a request is available."
+  ],
+  "category": "Requests",
+  "licence": "MIT",
+  "repo": "https://github.com/sysdumped/holyarrs-discord-requests",
+  "support_email": "alessio.bleggi@gmail.com",
+  "support_url": "https://github.com/sysdumped/holyarrs-discord-requests/issues",
+  "icon_file": "icon.svg",
+  "min_app_version": "1.3.2",
+  "access": {
+    "hosts": ["discord.com", "*.discord.gg"],
+    "folders": [],
+    "actions": ["library.read", "requests.change", "requests.read", "requests.users.read", "alerts.events.subscribe"]
+  },
+  "settings": [
+    {
+      "key": "discord_token",
+      "label": "Discord bot token",
+      "type": "secret",
+      "help": "From the Discord Developer Portal: your application, Bot, Reset Token."
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "select",
+      "options": ["en", "it"],
+      "default": "en",
+      "help": "The language of the bot's commands and messages: en (English) or it (Italian)."
+    },
+    {
+      "key": "channel_id",
+      "label": "Requests channel id (optional)",
+      "type": "text",
+      "help": "Only this channel takes requests and gets the alerts. Empty: every channel. Discord: right-click the channel, Copy Channel ID."
+    },
+    {
+      "key": "role_id",
+      "label": "Role allowed to request (optional)",
+      "type": "text",
+      "help": "Only members with this role may request. Empty: everyone. Discord: right-click the role, Copy Role ID."
+    },
+    {
+      "key": "notify",
+      "label": "Post when a request is available",
+      "type": "toggle",
+      "default": true,
+      "help": "Mentions the person who asked, in the requests channel or where they asked."
+    }
+  ]
+}
