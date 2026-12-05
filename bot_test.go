@@ -540,3 +540,13 @@ func TestSearchDownSaysTryLater(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestStalled(t *testing.T) {
+	now := time.Now()
+	if stalled(true, now.Add(-50*time.Second), now) || stalled(false, now.Add(-5*time.Minute), now) || stalled(true, time.Time{}, now) {
+		t.Error("a live, closed or new connection counted as stalled")
+	}
+	if !stalled(true, now.Add(-2*time.Minute), now) {
+		t.Error("two minutes without an answer did not count as stalled")
+	}
+}

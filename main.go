@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -90,24 +91,54 @@ func main() {
 	})
 	// discordgo reconnects on its own once the first connection is up; the
 	// first one is retried here until Discord answers.
-	wait := 5 * time.Second
-	for ctx.Err() == nil {
-		err := s.Open()
-		if err == nil {
-			break
-		}
-		l.Printf("discord: could not connect: %v; trying again in %s", err, wait)
-		if !sleep(ctx, wait) {
-			break
-		}
-		wait = min(2*wait, 5*time.Minute)
-	}
+	connect(ctx, s, l)
+	go watchdog(ctx, s, l)
 	<-ctx.Done()
 	s.Close()
 	if err := st.save(); err != nil {
 		l.Printf("state could not be saved: %v", err)
 	}
 	l.Print("stopped")
+}
+
+// connect opens the gateway, trying again until Discord answers.
+func connect(ctx context.Context, s *discordgo.Session, l *log.Logger) {
+	wait := 5 * time.Second
+	for ctx.Err() == nil {
+		err := s.Open()
+		if err == nil || errors.Is(err, discordgo.ErrWSAlreadyOpen) {
+			return
+		}
+		l.Printf("discord: could not connect: %v; trying again in %s", err, wait)
+		if !sleep(ctx, wait) {
+			return
+		}
+		wait = min(2*wait, 5*time.Minute)
+	}
+}
+
+// watchdog reconnects when Discord stops answering heartbeats. discordgo
+// waits about four minutes before it does; the bot hears no command then.
+func watchdog(ctx context.Context, s *discordgo.Session, l *log.Logger) {
+	for sleep(ctx, 15*time.Second) {
+		s.RLock()
+		last, ready := s.LastHeartbeatAck, s.DataReady
+		s.RUnlock()
+		if !stalled(ready, last, time.Now()) {
+			continue
+		}
+		l.Printf("discord: no answer from Discord for %s; reconnecting", time.Since(last).Round(time.Second))
+		_ = s.Close()
+		connect(ctx, s, l)
+	}
+}
+
+// stallAfter is how long without a heartbeat answer counts as stalled:
+// a little over two heartbeat intervals (41.25 seconds each).
+const stallAfter = 100 * time.Second
+
+func stalled(ready bool, lastAck, now time.Time) bool {
+	return ready && !lastAck.IsZero() && now.Sub(lastAck) > stallAfter
 }
 
 // debugLogger writes discordgo's own lines to the plugin's log, with the bot
