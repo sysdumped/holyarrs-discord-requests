@@ -569,3 +569,35 @@ func (l *linker) watch(ctx context.Context) {
 		}
 	}
 }
+
+// commandAPI is the part of a discordgo.Session that manages commands.
+type commandAPI interface {
+	ApplicationCommands(appID, guildID string, opts ...discordgo.RequestOption) ([]*discordgo.ApplicationCommand, error)
+	ApplicationCommandBulkOverwrite(appID, guildID string, cmds []*discordgo.ApplicationCommand, opts ...discordgo.RequestOption) ([]*discordgo.ApplicationCommand, error)
+}
+
+// clearServerCommands removes the commands this Discord application has
+// registered for single servers. The bot's own commands are registered for
+// every server at once, so these are left by other software that used the
+// same application before (Requestrr does this); nobody answers them.
+func (b *bot) clearServerCommands(api commandAPI, appID string, guilds []string) {
+	for _, g := range guilds {
+		old, err := api.ApplicationCommands(appID, g)
+		if err != nil {
+			b.log.Printf("discord: the commands of server %s could not be read: %v", g, err)
+			continue
+		}
+		if len(old) == 0 {
+			continue
+		}
+		if _, err := api.ApplicationCommandBulkOverwrite(appID, g, []*discordgo.ApplicationCommand{}); err != nil {
+			b.log.Printf("discord: the old commands of server %s could not be removed: %v", g, err)
+			continue
+		}
+		var names []string
+		for _, c := range old {
+			names = append(names, "/"+c.Name)
+		}
+		b.log.Printf("discord: removed %d commands left in server %s by other software using this application: %s", len(old), g, strings.Join(names, " "))
+	}
+}

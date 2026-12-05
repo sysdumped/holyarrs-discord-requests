@@ -65,6 +65,11 @@ func main() {
 			return
 		}
 		l.Printf("discord: connected as %s", r.User.Username)
+		var guilds []string
+		for _, g := range r.Guilds {
+			guilds = append(guilds, g.ID)
+		}
+		b.clearServerCommands(s, r.User.ID, guilds)
 	})
 	s.AddHandler(func(s *discordgo.Session, ic *discordgo.InteractionCreate) {
 		go b.handle(s, ic.Interaction)

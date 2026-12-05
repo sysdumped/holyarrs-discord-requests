@@ -457,3 +457,37 @@ func TestDiscordIDs(t *testing.T) {
 		}
 	}
 }
+
+type fakeCommands struct {
+	byGuild     map[string][]*discordgo.ApplicationCommand
+	overwritten []string
+}
+
+func (f *fakeCommands) ApplicationCommands(_, g string, _ ...discordgo.RequestOption) ([]*discordgo.ApplicationCommand, error) {
+	return f.byGuild[g], nil
+}
+
+func (f *fakeCommands) ApplicationCommandBulkOverwrite(_, g string, cmds []*discordgo.ApplicationCommand, _ ...discordgo.RequestOption) ([]*discordgo.ApplicationCommand, error) {
+	if g == "" || len(cmds) != 0 {
+		panic("only a server's commands may be cleared, and only to none")
+	}
+	f.overwritten = append(f.overwritten, g)
+	f.byGuild[g] = nil
+	return nil, nil
+}
+
+func TestClearsOldServerCommands(t *testing.T) {
+	b, _ := newTestBot(t, &fakeHolyArrs{}, config{})
+	f := &fakeCommands{byGuild: map[string][]*discordgo.ApplicationCommand{
+		"g1": {{Name: "request"}, {Name: "ping"}},
+		"g2": nil,
+	}}
+	b.clearServerCommands(f, "app", []string{"g1", "g2"})
+	if len(f.overwritten) != 1 || f.overwritten[0] != "g1" {
+		t.Fatalf("cleared %v", f.overwritten)
+	}
+	b.clearServerCommands(f, "app", []string{"g1", "g2"})
+	if len(f.overwritten) != 1 {
+		t.Fatal("a server with no old commands was written to")
+	}
+}

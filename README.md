@@ -48,6 +48,13 @@ these requests apart from your own.
 
 The commands appear in Discord within a few minutes of the bot's first start.
 
+**Using an application another bot used before** (such as Requestrr): at each
+start the plugin removes the commands that application had registered for
+single servers, since nothing answers them any more, and says so in its log.
+Its own commands are registered for every server and are not touched. If you
+still run the other bot, give the plugin its own Discord application instead:
+two programs must never share one bot token.
+
 ## What it asks for
 
 | | |
