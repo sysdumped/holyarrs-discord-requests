@@ -18,15 +18,16 @@ import (
 
 // fakeHolyArrs answers the routes the bot uses.
 type fakeHolyArrs struct {
-	mu        sync.Mutex
-	linkedTo  int64
-	asks      []map[string]any
-	askUser   []string
-	askStatus int
-	askBody   map[string]any
-	movieTID  int64 // title_id the movie lookup reports
-	movieAsk  *askBrief
-	pending   int // artist lookups answered "pending" before the result
+	mu         sync.Mutex
+	linkedTo   int64
+	asks       []map[string]any
+	askUser    []string
+	askStatus  int
+	askBody    map[string]any
+	movieTID   int64 // title_id the movie lookup reports
+	movieAsk   *askBrief
+	searchDown bool // the metadata server is slow: lookups answer 503
+	pending    int  // artist lookups answered "pending" before the result
 }
 
 func (f *fakeHolyArrs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +44,8 @@ func (f *fakeHolyArrs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	switch {
+	case r.URL.Path == "/api/v1/titles/lookup" && f.searchDown:
+		js(503, map[string]any{"error": "The metadata server is slow right now. This comes back on its own."})
 	case r.URL.Path == "/api/v1/titles/lookup":
 		js(200, map[string]any{"movies": []any{
 			map[string]any{"name": "Heat", "year": 1995, "overview": "A heist.", "ids": map[string]string{"tmdb": "949"},
@@ -527,5 +530,13 @@ func TestCommandsWrittenOnlyWhenChanged(t *testing.T) {
 	b.setCommands(f, "app")
 	if f.globalWrites != 2 || f.global[0].Name != "film" {
 		t.Fatalf("a language change was not written: %d %s", f.globalWrites, f.global[0].Name)
+	}
+}
+
+func TestSearchDownSaysTryLater(t *testing.T) {
+	b, d := newTestBot(t, &fakeHolyArrs{linkedTo: 4, searchDown: true}, config{Language: "it"})
+	b.handle(d, command("film", "heat", "u1", "c1"))
+	if got := *d.last(t).Content; !strings.Contains(got, "Riprova tra qualche minuto") {
+		t.Fatalf("%q", got)
 	}
 }

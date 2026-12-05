@@ -132,6 +132,12 @@ func (b *bot) edit(api discordAPI, i *discordgo.Interaction, content string, emb
 
 func (b *bot) fail(api discordAPI, i *discordgo.Interaction, err error) {
 	b.log.Printf("discord: %v", err)
+	var ae *apiError
+	if errors.As(err, &ae) && (ae.Status == http.StatusServiceUnavailable || ae.Status == http.StatusBadGateway || ae.Status == http.StatusGatewayTimeout) {
+		// The metadata server HolyArrs searches is slow or down; it comes back.
+		b.edit(api, i, b.t.f("busy"), nil, nil)
+		return
+	}
 	b.edit(api, i, b.t.f("error", err.Error()), nil, nil)
 }
 
