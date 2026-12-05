@@ -191,8 +191,6 @@ func (b *bot) state(f found) string {
 	switch {
 	case f.Ask != nil:
 		return b.t.f("asked", cmpOr(f.Ask.StateLabel, f.Ask.State))
-	case f.TitleID > 0 && f.Kind == "artist":
-		return b.t.f("artist_in_library")
 	case f.TitleID > 0:
 		return b.t.f("in_library")
 	case f.NeverAdd:
@@ -306,8 +304,13 @@ func (b *bot) showTitle(ctx context.Context, api discordAPI, i *discordgo.Intera
 		b.edit(api, i, b.t.f("nothing", ref), nil, nil)
 		return
 	}
-	btn := discordgo.Button{Label: b.t.f("request"), Style: discordgo.PrimaryButton, CustomID: "ask:" + kind + ":" + f.Ref,
-		Disabled: f.Ask != nil || f.TitleID > 0 || f.NeverAdd}
+	// Already in the library, asked for or never to be added: say so and
+	// offer nothing.
+	if f.TitleID > 0 || f.Ask != nil || f.NeverAdd {
+		b.edit(api, i, "", []*discordgo.MessageEmbed{b.card(*f)}, nil)
+		return
+	}
+	btn := discordgo.Button{Label: b.t.f("request"), Style: discordgo.PrimaryButton, CustomID: "ask:" + kind + ":" + f.Ref}
 	b.edit(api, i, "", []*discordgo.MessageEmbed{b.card(*f)}, []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{btn}}})
 }
 
@@ -331,17 +334,14 @@ func (b *bot) showArtist(ctx context.Context, api discordAPI, i *discordgo.Inter
 	if a.Disambiguation != "" {
 		e.Description = shorten(a.Disambiguation, 400)
 	}
-	if a.Ask != nil || a.NeverAdd {
+	// Already in the library, asked for or never to be added: say so and
+	// offer nothing. Asking for an artist in the library would ask again for
+	// every album it holds.
+	if a.TitleID > 0 || a.Ask != nil || a.NeverAdd {
 		b.edit(api, i, "", []*discordgo.MessageEmbed{e}, nil)
 		return
 	}
-	// An artist already in the library is asked for album by album: asking
-	// for the whole artist would ask again for every album it holds.
-	inLibrary := a.TitleID > 0
-	var opts []discordgo.SelectMenuOption
-	if !inLibrary {
-		opts = append(opts, discordgo.SelectMenuOption{Label: b.t.f("whole_artist"), Value: "all"})
-	}
+	opts := []discordgo.SelectMenuOption{{Label: b.t.f("whole_artist"), Value: "all"}}
 	for _, al := range a.Albums {
 		if len(opts) == 25 {
 			break
@@ -355,16 +355,8 @@ func (b *bot) showArtist(ctx context.Context, api discordAPI, i *discordgo.Inter
 		}
 		opts = append(opts, discordgo.SelectMenuOption{Label: shorten(name, 100), Value: al.MBID, Description: shorten(al.Type, 100)})
 	}
-	if len(opts) == 0 {
-		b.edit(api, i, b.t.f("all_in_library"), []*discordgo.MessageEmbed{e}, nil)
-		return
-	}
-	prompt := b.t.f("pick_album")
-	if inLibrary {
-		prompt = b.t.f("pick_missing_album")
-	}
 	menu := discordgo.SelectMenu{CustomID: "album:" + a.Ref, Options: opts}
-	b.edit(api, i, prompt, []*discordgo.MessageEmbed{e}, []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{menu}}})
+	b.edit(api, i, b.t.f("pick_album"), []*discordgo.MessageEmbed{e}, []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{menu}}})
 }
 
 // request asks HolyArrs for a title, as the linked person, and keeps who
@@ -378,9 +370,9 @@ func (b *bot) request(ctx context.Context, api discordAPI, i *discordgo.Interact
 	name := ref
 	if f, err := b.h.lookup(ctx, kind, ref); err == nil && f != nil {
 		name = label(f.Name, f.Year)
-		if kind == "artist" && len(albums) == 0 && f.TitleID > 0 {
-			// The artist came into the library after the menu was shown.
-			b.edit(api, i, b.t.f("pick_missing_album"), nil, nil)
+		if f.TitleID > 0 {
+			// It came into the library after the menu was shown.
+			b.edit(api, i, b.t.f("already_in_library", name), nil, nil)
 			return
 		}
 	}

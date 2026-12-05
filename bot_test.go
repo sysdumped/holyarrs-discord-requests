@@ -217,16 +217,14 @@ func TestButtonOffWhenInLibraryOrAsked(t *testing.T) {
 	f := &fakeHolyArrs{linkedTo: 4, movieTID: 12}
 	b, d := newTestBot(t, f, config{})
 	b.handle(d, pick("pick:movie", "tmdb:949", "u1", "c1"))
-	btn := (*d.last(t).Components)[0].(discordgo.ActionsRow).Components[0].(discordgo.Button)
-	if !btn.Disabled {
+	if len(*d.last(t).Components) != 0 {
 		t.Error("a title in the library can be requested")
 	}
 	f.movieTID, f.movieAsk = 0, &askBrief{ID: 3, State: "asked", StateLabel: "Waiting for approval"}
 	b.handle(d, pick("pick:movie", "tmdb:949", "u1", "c1"))
 	e := d.last(t)
-	btn = (*e.Components)[0].(discordgo.ActionsRow).Components[0].(discordgo.Button)
-	if !btn.Disabled || !strings.Contains((*e.Embeds)[0].Fields[0].Value, "Waiting for approval") {
-		t.Errorf("an asked title: %+v %q", btn, (*e.Embeds)[0].Fields[0].Value)
+	if len(*e.Components) != 0 || !strings.Contains((*e.Embeds)[0].Fields[0].Value, "Waiting for approval") {
+		t.Errorf("an asked title: %+v %q", *e.Components, (*e.Embeds)[0].Fields[0].Value)
 	}
 }
 
@@ -552,26 +550,29 @@ func TestStalled(t *testing.T) {
 	}
 }
 
-func TestArtistInLibraryAsksOnlyMissingAlbums(t *testing.T) {
+func TestInLibraryOffersNothing(t *testing.T) {
 	f := &fakeHolyArrs{linkedTo: 4, artistTID: 30}
 	b, d := newTestBot(t, f, config{})
 	ref := "mbid:aaaaaaaa-0000-0000-0000-000000000001"
 	b.handle(d, pick("pick:artist", ref, "u1", "c1"))
 	e := d.last(t)
-	m := menuOf(t, e)
-	if len(m.Options) != 1 || m.Options[0].Value == "all" || m.Options[0].Label != "Lawless Darkness (2010)" {
-		t.Fatalf("options for an artist in the library: %+v", m.Options)
+	if len(*e.Components) != 0 || !strings.Contains((*e.Embeds)[0].Fields[0].Value, "Already in the library") {
+		t.Fatalf("an artist in the library offered a menu: %+v %q", *e.Components, (*e.Embeds)[0].Fields[0].Value)
 	}
-	if !strings.Contains(*e.Content, "don't have yet") {
-		t.Errorf("prompt %q", *e.Content)
+	// An old menu can't ask for it either: neither everything nor one album.
+	for _, v := range []string{"all", "bbbbbbbb-0000-0000-0000-000000000001"} {
+		b.handle(d, pick("album:"+ref, v, "u1", "c1"))
+		if !strings.Contains(*d.last(t).Content, "is already in the library") {
+			t.Fatalf("%s: %q", v, *d.last(t).Content)
+		}
 	}
-	// An old menu's "everything" is refused once the artist is in the library.
-	b.handle(d, pick("album:"+ref, "all", "u1", "c1"))
-	if len(f.asks) != 0 || !strings.Contains(*d.last(t).Content, "don't have yet") {
-		t.Fatalf("whole artist asked again: %v %q", f.asks, *d.last(t).Content)
+	f.movieTID = 12
+	b.handle(d, pick("pick:movie", "tmdb:949", "u1", "c1"))
+	if len(*d.last(t).Components) != 0 {
+		t.Fatal("a movie in the library offered a button")
 	}
-	b.handle(d, pick("album:"+ref, "bbbbbbbb-0000-0000-0000-000000000001", "u1", "c1"))
-	if len(f.asks) != 1 {
-		t.Fatal("a missing album could not be asked for")
+	b.handle(d, pick("ask:movie:tmdb:949", "", "u1", "c1"))
+	if len(f.asks) != 0 || !strings.Contains(*d.last(t).Content, "Heat (1995)** is already in the library") {
+		t.Fatalf("asked %v: %q", f.asks, *d.last(t).Content)
 	}
 }

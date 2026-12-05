@@ -79,5 +79,5 @@
       "help": "Writes the Discord connection in detail to the log, without the token, to find connection problems. Leave off otherwise."
     }
   ],
-  "whats_new": "For an artist already in the library, only the albums you don't have are offered: asking for the whole artist would ask again for every album."
+  "whats_new": "A movie, show or artist already in the library is only shown as such: no request button and no album list."
 }
