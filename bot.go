@@ -604,3 +604,35 @@ func (b *bot) clearServerCommands(api commandAPI, appID string, guilds []string)
 		b.log.Printf("discord: removed %d commands left in server %s by other software using this application: %s", len(old), g, strings.Join(names, " "))
 	}
 }
+
+// commandKey sums up what Discord shows of a command list, to tell
+// whether it needs writing again.
+func commandKey(cmds []*discordgo.ApplicationCommand) string {
+	var parts []string
+	for _, c := range cmds {
+		p := c.Name + "|" + c.Description
+		if c.DefaultMemberPermissions != nil {
+			p += "|" + strconv.FormatInt(*c.DefaultMemberPermissions, 10)
+		}
+		for _, o := range c.Options {
+			p += "|" + o.Name + ":" + o.Description
+		}
+		parts = append(parts, p)
+	}
+	slices.Sort(parts)
+	return strings.Join(parts, "\n")
+}
+
+// setCommands writes the bot's commands only when Discord has others: a
+// write on every start soon meets Discord's rate limit.
+func (b *bot) setCommands(api commandAPI, appID string) error {
+	want := b.commands()
+	if have, err := api.ApplicationCommands(appID, ""); err == nil && commandKey(have) == commandKey(want) {
+		return nil
+	}
+	if _, err := api.ApplicationCommandBulkOverwrite(appID, "", want); err != nil {
+		return err
+	}
+	b.log.Printf("discord: commands set up: /%s /%s /%s /%s /%s", b.t.f("cmd.movie"), b.t.f("cmd.show"), b.t.f("cmd.music"), b.t.f("cmd.requests"), b.t.f("cmd.link"))
+	return nil
+}

@@ -66,11 +66,11 @@ func main() {
 	// gateway quiet.
 	s.Identify.Intents = discordgo.IntentsGuilds
 	s.AddHandler(func(s *discordgo.Session, r *discordgo.Ready) {
-		if _, err := s.ApplicationCommandBulkOverwrite(r.User.ID, "", b.commands()); err != nil {
+		l.Printf("discord: connected as %s", r.User.Username)
+		if err := b.setCommands(s, r.User.ID); err != nil {
 			l.Printf("discord: the commands could not be set up: %v", err)
 			return
 		}
-		l.Printf("discord: connected as %s", r.User.Username)
 		var guilds []string
 		for _, g := range r.Guilds {
 			guilds = append(guilds, g.ID)

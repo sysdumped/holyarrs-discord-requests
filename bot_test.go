@@ -459,17 +459,27 @@ func TestDiscordIDs(t *testing.T) {
 }
 
 type fakeCommands struct {
-	byGuild     map[string][]*discordgo.ApplicationCommand
-	overwritten []string
+	global       []*discordgo.ApplicationCommand
+	globalWrites int
+	byGuild      map[string][]*discordgo.ApplicationCommand
+	overwritten  []string
 }
 
 func (f *fakeCommands) ApplicationCommands(_, g string, _ ...discordgo.RequestOption) ([]*discordgo.ApplicationCommand, error) {
+	if g == "" {
+		return f.global, nil
+	}
 	return f.byGuild[g], nil
 }
 
 func (f *fakeCommands) ApplicationCommandBulkOverwrite(_, g string, cmds []*discordgo.ApplicationCommand, _ ...discordgo.RequestOption) ([]*discordgo.ApplicationCommand, error) {
-	if g == "" || len(cmds) != 0 {
-		panic("only a server's commands may be cleared, and only to none")
+	if g == "" {
+		f.global = cmds
+		f.globalWrites++
+		return cmds, nil
+	}
+	if len(cmds) != 0 {
+		panic("a server's commands may only be cleared")
 	}
 	f.overwritten = append(f.overwritten, g)
 	f.byGuild[g] = nil
@@ -499,5 +509,23 @@ func TestDebugLoggerHidesToken(t *testing.T) {
 	lg(0, 0, "%s", strings.Repeat("x", 2000))
 	if strings.Contains(out.String(), "secret") || !strings.Contains(out.String(), "[token]") || !strings.Contains(out.String(), "[cut]") {
 		t.Fatalf("%q", out.String())
+	}
+}
+
+func TestCommandsWrittenOnlyWhenChanged(t *testing.T) {
+	b, _ := newTestBot(t, &fakeHolyArrs{}, config{})
+	f := &fakeCommands{byGuild: map[string][]*discordgo.ApplicationCommand{}}
+	for i := 0; i < 3; i++ {
+		if err := b.setCommands(f, "app"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.globalWrites != 1 {
+		t.Fatalf("written %d times", f.globalWrites)
+	}
+	b.t = "it"
+	b.setCommands(f, "app")
+	if f.globalWrites != 2 || f.global[0].Name != "film" {
+		t.Fatalf("a language change was not written: %d %s", f.globalWrites, f.global[0].Name)
 	}
 }
