@@ -96,8 +96,11 @@ func (b *bot) handle(api discordAPI, i *discordgo.Interaction) {
 	defer cancel()
 	switch i.Type {
 	case discordgo.InteractionApplicationCommand:
+		b.log.Printf("discord: command /%s", i.ApplicationCommandData().Name)
 		b.command(ctx, api, i)
 	case discordgo.InteractionMessageComponent:
+		id, _, _ := strings.Cut(i.MessageComponentData().CustomID, ":")
+		b.log.Printf("discord: %s choice", id)
 		b.component(ctx, api, i)
 	}
 }

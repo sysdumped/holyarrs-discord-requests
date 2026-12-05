@@ -70,6 +70,13 @@
       "type": "toggle",
       "default": true,
       "help": "Mentions the person who asked, in the requests channel or where they asked."
+    },
+    {
+      "key": "debug",
+      "label": "Detailed Discord log",
+      "type": "toggle",
+      "default": false,
+      "help": "Writes the Discord connection in detail to the log, without the token, to find connection problems. Leave off otherwise."
     }
   ]
 }

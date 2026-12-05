@@ -6,10 +6,12 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -55,6 +57,10 @@ func main() {
 		l.Printf("discord: %v", err)
 		<-ctx.Done()
 		return
+	}
+	if cfg.Debug {
+		s.LogLevel = discordgo.LogDebug
+		discordgo.Logger = debugLogger(l, cfg.Token)
 	}
 	// Slash commands need no privileged intent; guilds alone keep the
 	// gateway quiet.
@@ -102,4 +108,21 @@ func main() {
 		l.Printf("state could not be saved: %v", err)
 	}
 	l.Print("stopped")
+}
+
+// debugLogger writes discordgo's own lines to the plugin's log, with the bot
+// token taken out (discordgo logs its sign-in packet at debug level) and
+// long lines cut, since some hold a whole Discord event.
+func debugLogger(l *log.Logger, token string) func(level, caller int, format string, a ...any) {
+	return func(level, caller int, format string, a ...any) {
+		msg := fmt.Sprintf(format, a...)
+		if token != "" {
+			msg = strings.ReplaceAll(msg, token, "[token]")
+		}
+		msg = strings.Join(strings.Fields(msg), " ")
+		if r := []rune(msg); len(r) > 400 {
+			msg = string(r[:400]) + " [cut]"
+		}
+		l.Printf("discord debug: %s", msg)
+	}
 }

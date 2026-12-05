@@ -10,6 +10,7 @@ type config struct {
 	Role     string // the Discord role that may make requests; "" for everyone
 	Notify   bool   // post when a request becomes available
 	Language string // en or it
+	Debug    bool   // log the Discord connection in detail
 }
 
 // loadConfig reads the settings; problems are logged, the plugin still runs.
@@ -21,6 +22,7 @@ func loadConfig(getenv func(string) string) (config, []string) {
 		Role:     discordID(get("ROLE_ID")),
 		Notify:   get("NOTIFY") != "false",
 		Language: strings.ToLower(get("LANGUAGE")),
+		Debug:    get("DEBUG") == "true",
 	}
 	var problems []string
 	if c.Token == "" {

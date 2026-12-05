@@ -491,3 +491,13 @@ func TestClearsOldServerCommands(t *testing.T) {
 		t.Fatal("a server with no old commands was written to")
 	}
 }
+
+func TestDebugLoggerHidesToken(t *testing.T) {
+	var out strings.Builder
+	lg := debugLogger(log.New(&out, "", 0), "MTI.secret.token")
+	lg(0, 0, "Identify Packet: %#v", map[string]string{"token": "MTI.secret.token"})
+	lg(0, 0, "%s", strings.Repeat("x", 2000))
+	if strings.Contains(out.String(), "secret") || !strings.Contains(out.String(), "[token]") || !strings.Contains(out.String(), "[cut]") {
+		t.Fatalf("%q", out.String())
+	}
+}
