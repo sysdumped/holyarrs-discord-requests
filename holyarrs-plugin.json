@@ -1,7 +1,7 @@
 {
   "id": "discord-requests",
   "name": "Discord Requests",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "sysdumped",
   "description": "A Discord bot for HolyArrs: search movies, shows and music, request them, and get told when they are available.",
   "long_description": "A bot for your Discord server. People search HolyArrs with /movie, /show and /music, pick a result and request it; for an artist they can ask for everything or one album. /requests shows where their requests stand, and the bot posts in Discord when a request is available. Requests are made for the one HolyArrs account that links the plugin, so that account's request limits and auto-approve apply. Approving and turning down stay in HolyArrs. The plugin talks only to Discord and to HolyArrs.",
@@ -78,5 +78,6 @@
       "default": false,
       "help": "Writes the Discord connection in detail to the log, without the token, to find connection problems. Leave off otherwise."
     }
-  ]
+  ],
+  "whats_new": "For an artist already in the library, only the albums you don't have are offered: asking for the whole artist would ask again for every album."
 }

@@ -191,6 +191,8 @@ func (b *bot) state(f found) string {
 	switch {
 	case f.Ask != nil:
 		return b.t.f("asked", cmpOr(f.Ask.StateLabel, f.Ask.State))
+	case f.TitleID > 0 && f.Kind == "artist":
+		return b.t.f("artist_in_library")
 	case f.TitleID > 0:
 		return b.t.f("in_library")
 	case f.NeverAdd:
@@ -333,7 +335,13 @@ func (b *bot) showArtist(ctx context.Context, api discordAPI, i *discordgo.Inter
 		b.edit(api, i, "", []*discordgo.MessageEmbed{e}, nil)
 		return
 	}
-	opts := []discordgo.SelectMenuOption{{Label: b.t.f("whole_artist"), Value: "all"}}
+	// An artist already in the library is asked for album by album: asking
+	// for the whole artist would ask again for every album it holds.
+	inLibrary := a.TitleID > 0
+	var opts []discordgo.SelectMenuOption
+	if !inLibrary {
+		opts = append(opts, discordgo.SelectMenuOption{Label: b.t.f("whole_artist"), Value: "all"})
+	}
 	for _, al := range a.Albums {
 		if len(opts) == 25 {
 			break
@@ -347,8 +355,16 @@ func (b *bot) showArtist(ctx context.Context, api discordAPI, i *discordgo.Inter
 		}
 		opts = append(opts, discordgo.SelectMenuOption{Label: shorten(name, 100), Value: al.MBID, Description: shorten(al.Type, 100)})
 	}
+	if len(opts) == 0 {
+		b.edit(api, i, b.t.f("all_in_library"), []*discordgo.MessageEmbed{e}, nil)
+		return
+	}
+	prompt := b.t.f("pick_album")
+	if inLibrary {
+		prompt = b.t.f("pick_missing_album")
+	}
 	menu := discordgo.SelectMenu{CustomID: "album:" + a.Ref, Options: opts}
-	b.edit(api, i, b.t.f("pick_album"), []*discordgo.MessageEmbed{e}, []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{menu}}})
+	b.edit(api, i, prompt, []*discordgo.MessageEmbed{e}, []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{menu}}})
 }
 
 // request asks HolyArrs for a title, as the linked person, and keeps who
@@ -362,6 +378,11 @@ func (b *bot) request(ctx context.Context, api discordAPI, i *discordgo.Interact
 	name := ref
 	if f, err := b.h.lookup(ctx, kind, ref); err == nil && f != nil {
 		name = label(f.Name, f.Year)
+		if kind == "artist" && len(albums) == 0 && f.TitleID > 0 {
+			// The artist came into the library after the menu was shown.
+			b.edit(api, i, b.t.f("pick_missing_album"), nil, nil)
+			return
+		}
 	}
 	res, err := b.h.ask(ctx, user, kind, ref, albums)
 	if err != nil {

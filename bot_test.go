@@ -26,8 +26,9 @@ type fakeHolyArrs struct {
 	askBody    map[string]any
 	movieTID   int64 // title_id the movie lookup reports
 	movieAsk   *askBrief
-	searchDown bool // the metadata server is slow: lookups answer 503
-	pending    int  // artist lookups answered "pending" before the result
+	searchDown bool  // the metadata server is slow: lookups answer 503
+	pending    int   // artist lookups answered "pending" before the result
+	artistTID  int64 // title_id the artist lookup reports
 }
 
 func (f *fakeHolyArrs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +64,7 @@ func (f *fakeHolyArrs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a := map[string]any{"mbid": "aaaaaaaa-0000-0000-0000-000000000001", "name": "Watain", "disambiguation": "Swedish black metal",
-			"image": "/api/v1/music/art/x"}
+			"image": "/api/v1/music/art/x", "title_id": f.artistTID}
 		if q.Get("albums") == "true" {
 			a["ask_albums"] = []any{
 				map[string]any{"mbid": "bbbbbbbb-0000-0000-0000-000000000001", "name": "Lawless Darkness", "type": "Album", "release_date": "2010-06-07"},
@@ -548,5 +549,29 @@ func TestStalled(t *testing.T) {
 	}
 	if !stalled(true, now.Add(-2*time.Minute), now) {
 		t.Error("two minutes without an answer did not count as stalled")
+	}
+}
+
+func TestArtistInLibraryAsksOnlyMissingAlbums(t *testing.T) {
+	f := &fakeHolyArrs{linkedTo: 4, artistTID: 30}
+	b, d := newTestBot(t, f, config{})
+	ref := "mbid:aaaaaaaa-0000-0000-0000-000000000001"
+	b.handle(d, pick("pick:artist", ref, "u1", "c1"))
+	e := d.last(t)
+	m := menuOf(t, e)
+	if len(m.Options) != 1 || m.Options[0].Value == "all" || m.Options[0].Label != "Lawless Darkness (2010)" {
+		t.Fatalf("options for an artist in the library: %+v", m.Options)
+	}
+	if !strings.Contains(*e.Content, "don't have yet") {
+		t.Errorf("prompt %q", *e.Content)
+	}
+	// An old menu's "everything" is refused once the artist is in the library.
+	b.handle(d, pick("album:"+ref, "all", "u1", "c1"))
+	if len(f.asks) != 0 || !strings.Contains(*d.last(t).Content, "don't have yet") {
+		t.Fatalf("whole artist asked again: %v %q", f.asks, *d.last(t).Content)
+	}
+	b.handle(d, pick("album:"+ref, "bbbbbbbb-0000-0000-0000-000000000001", "u1", "c1"))
+	if len(f.asks) != 1 {
+		t.Fatal("a missing album could not be asked for")
 	}
 }
