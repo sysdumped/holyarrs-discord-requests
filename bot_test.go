@@ -576,3 +576,12 @@ func TestInLibraryOffersNothing(t *testing.T) {
 		t.Fatalf("asked %v: %q", f.asks, *d.last(t).Content)
 	}
 }
+
+func TestInLibraryWinsOverOpenRequest(t *testing.T) {
+	f := &fakeHolyArrs{linkedTo: 4, movieTID: 12, movieAsk: &askBrief{ID: 3, State: "approved", StateLabel: "Approved"}}
+	b, d := newTestBot(t, f, config{})
+	b.handle(d, pick("pick:movie", "tmdb:949", "u1", "c1"))
+	if v := (*d.last(t).Embeds)[0].Fields[0].Value; v != "Already in the library." {
+		t.Fatalf("%q", v)
+	}
+}

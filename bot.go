@@ -189,10 +189,11 @@ func label(name string, year int) string {
 // state says in a few words where a title stands.
 func (b *bot) state(f found) string {
 	switch {
+	case f.TitleID > 0:
+		// In the library comes first, even with a request still open.
+		return b.t.f("in_library")
 	case f.Ask != nil:
 		return b.t.f("asked", cmpOr(f.Ask.StateLabel, f.Ask.State))
-	case f.TitleID > 0:
-		return b.t.f("in_library")
 	case f.NeverAdd:
 		return b.t.f("never_add")
 	}
