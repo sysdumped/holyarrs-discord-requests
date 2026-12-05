@@ -557,7 +557,10 @@ func (l *linker) watch(ctx context.Context) {
 	for {
 		if l.current(ctx) == 0 {
 			if c, exp, err := l.code(ctx); err == nil && c != told {
-				l.log.Printf("not linked yet: in HolyArrs, as the account requests should be made for, open My account, Linked plugins and enter code %s (expires %s), or run the link command in Discord", c, exp.Local().Format("15:04"))
+				// Minutes from now: the sandbox can't read the time zone files,
+				// so a clock time would be in UTC.
+				mins := max(int(time.Until(exp).Round(time.Minute).Minutes()), 1)
+				l.log.Printf("not linked yet: in HolyArrs, as the account requests should be made for, open My account, Linked plugins and enter code %s (it expires in %d min), or run the link command in Discord", c, mins)
 				told = c
 			}
 		}

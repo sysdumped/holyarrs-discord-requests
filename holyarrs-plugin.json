@@ -21,9 +21,18 @@
   "icon_file": "icon.svg",
   "min_app_version": "1.3.2",
   "access": {
-    "hosts": ["discord.com", "*.discord.gg"],
+    "hosts": [
+      "discord.com",
+      "*.discord.gg"
+    ],
     "folders": [],
-    "actions": ["library.read", "requests.change", "requests.read", "requests.users.read", "alerts.events.subscribe"]
+    "actions": [
+      "library.read",
+      "requests.change",
+      "requests.read",
+      "requests.users.read",
+      "alerts.events.subscribe"
+    ]
   },
   "settings": [
     {
@@ -36,7 +45,10 @@
       "key": "language",
       "label": "Language",
       "type": "select",
-      "options": ["en", "it"],
+      "options": [
+        "en",
+        "it"
+      ],
       "default": "en",
       "help": "The language of the bot's commands and messages: en (English) or it (Italian)."
     },
@@ -44,7 +56,7 @@
       "key": "channel_id",
       "label": "Requests channel id (optional)",
       "type": "text",
-      "help": "Only this channel takes requests and gets the alerts. Empty: every channel. Discord: right-click the channel, Copy Channel ID."
+      "help": "Only this channel takes requests and gets the alerts. Empty: every channel. Paste its id or link (right-click the channel, Copy Link)."
     },
     {
       "key": "role_id",

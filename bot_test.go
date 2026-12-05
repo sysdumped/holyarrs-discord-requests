@@ -441,3 +441,19 @@ func TestConfig(t *testing.T) {
 		t.Fatalf("%+v %v", c, problems)
 	}
 }
+
+func TestDiscordIDs(t *testing.T) {
+	for in, want := range map[string]string{
+		"123456789012345678":      "123456789012345678",
+		" <#123456789012345678> ": "123456789012345678",
+		"<@&222>":                 "222",
+		"https://discord.com/channels/111111111111111111/222222222222222222":  "222222222222222222",
+		"https://discord.com/channels/111111111111111111/222222222222222222/": "222222222222222222",
+		"#requests": "",
+		"general":   "",
+	} {
+		if got := discordID(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}
